@@ -1,0 +1,12 @@
+Uso simples:
+1. Copie apenas GeradorDeCrachas.exe para o computador Windows.
+2. Abra GeradorDeCrachas.exe.
+3. O programa cria automaticamente as pastas assets, fotos e crachas ao lado do executavel.
+4. Se quiser usar o preview sem escolher pasta manualmente, coloque as fotos na pasta fotos criada.
+
+Para recriar o executavel:
+1. Em um computador que tenha Python instalado, abra criar_exe.bat uma vez.
+2. O arquivo GeradorDeCrachas.exe sera recriado na raiz desta pasta.
+
+Observacao:
+O preview.html, os logos padrao e o template visual ja ficam embutidos no executavel.

@@ -11,6 +11,31 @@ from tkinter import filedialog, messagebox, ttk
 
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
+
+def _app_base() -> Path:
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent
+    return Path(__file__).resolve().parent
+
+
+def _resource_base() -> Path:
+    if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
+        return Path(sys._MEIPASS)
+    return Path(__file__).resolve().parent
+
+
+def _asset_path(name: str) -> Path | None:
+    for base in (_app_base(), _resource_base()):
+        path = base / "assets" / name
+        if path.exists():
+            return path
+    return None
+
+
+def _ensure_runtime_dirs() -> None:
+    for folder in ("assets", "fotos", "crachas"):
+        (_app_base() / folder).mkdir(exist_ok=True)
+
 # ── Dimensões base; podem ser sobrescritas via config.json
 BADGE_W = 638
 BADGE_H = 1004
@@ -55,7 +80,7 @@ def load_config_from_dict(cfg: dict) -> None:
 
 def load_config() -> dict:
     """Lê config.json (salvo pelo preview) e aplica nas globais."""
-    cfg_path = Path(__file__).parent / 'config.json'
+    cfg_path = _app_base() / 'config.json'
     if not cfg_path.exists():
         return {}
     try:
@@ -154,15 +179,18 @@ def _near_color(c: tuple[int, int, int], target: tuple[int, int, int],
 
 
 def _find_front_template() -> Path | None:
-    base = Path(__file__).parent
-    for p in sorted(base.glob("www.supermercadosriosul.com.br*.png")):
-        try:
-            with Image.open(p) as img:
-                probe = img.convert("RGB")
-                if probe.size[0] >= 500 and probe.getpixel((0, 0)) != (255, 255, 255):
-                    return p
-        except Exception:
-            pass
+    fixed = _asset_path("template_front.png")
+    if fixed:
+        return fixed
+    for base in (_app_base(), _resource_base()):
+        for p in sorted(base.glob("www.supermercadosriosul.com.br*.png")):
+            try:
+                with Image.open(p) as img:
+                    probe = img.convert("RGB")
+                    if probe.size[0] >= 500 and probe.getpixel((0, 0)) != (255, 255, 255):
+                        return p
+            except Exception:
+                pass
     return None
 
 
@@ -607,6 +635,7 @@ def process_batch(
 class App(tk.Tk):
     def __init__(self):
         super().__init__()
+        _ensure_runtime_dirs()
         self.title("Gerador de Crachás — Rio Sul Supermercados")
         self.configure(bg="#1a1a2e")
         self.resizable(False, False)
@@ -634,10 +663,10 @@ class App(tk.Tk):
             row=1, column=0, columnspan=3, pady=(0, 18))
 
         # Variáveis
-        self.var_fotos     = tk.StringVar()
-        self.var_saida     = tk.StringVar(value=str(Path("crachas").resolve()))
-        self.var_riosul    = tk.StringVar()
-        self.var_grupo_rc  = tk.StringVar()
+        self.var_fotos     = tk.StringVar(value=str((_app_base() / "fotos").resolve()))
+        self.var_saida     = tk.StringVar(value=str((_app_base() / "crachas").resolve()))
+        self.var_riosul    = tk.StringVar(value=str(_asset_path("logo_riosul.png") or ""))
+        self.var_grupo_rc  = tk.StringVar(value=str(_asset_path("logo_grupo_rc.png") or ""))
         self.var_status    = tk.StringVar(value="Pronto.")
         self.var_progress  = tk.DoubleVar(value=0)
 
@@ -730,7 +759,13 @@ class App(tk.Tk):
     def _open_preview(self):
         try:
             import preview_server
-            preview_server.start(open_browser=True)
+            preview_server.start(
+                open_browser=True,
+                photos_dir=self.var_fotos.get().strip(),
+                output_dir=self.var_saida.get().strip(),
+                logo_riosul=self.var_riosul.get().strip(),
+                logo_grupo_rc=self.var_grupo_rc.get().strip(),
+            )
         except Exception as e:
             messagebox.showerror("Erro", f"Não foi possível abrir o preview:\n{e}")
 

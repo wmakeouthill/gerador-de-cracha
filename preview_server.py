@@ -1,13 +1,43 @@
 """Servidor local do preview de crachás (http://localhost:7890)."""
 
 import json
+import sys
 import threading
 import webbrowser
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from urllib.parse import unquote
 
-BASE = Path(__file__).parent
+def _app_base() -> Path:
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent
+    return Path(__file__).resolve().parent
+
+
+def _resource_base() -> Path:
+    if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
+        return Path(sys._MEIPASS)
+    return Path(__file__).resolve().parent
+
+
+def _resource_path(*parts: str) -> Path | None:
+    for base in (BASE, _resource_base()):
+        path = base.joinpath(*parts)
+        if path.exists():
+            return path
+    return None
+
+
+def _ensure_runtime_dirs() -> None:
+    for path in (BASE / 'assets', PHOTOS_DIR, OUTPUT_DIR):
+        path.mkdir(exist_ok=True)
+
+
+BASE = _app_base()
+PHOTOS_DIR = BASE / 'fotos'
+OUTPUT_DIR = BASE / 'crachas'
+LOGO_RIOSUL_PATH = ''
+LOGO_GRUPO_RC_PATH = ''
 PORT = 7890
 EXTS = {'.jpg', '.jpeg', '.png', '.webp', '.bmp'}
 MIME = {'.html': 'text/html', '.json': 'application/json',
@@ -23,7 +53,7 @@ DEFAULTS = {
 
 
 def _list_photos() -> list[dict]:
-    folder = BASE / 'fotos'
+    folder = PHOTOS_DIR
     if not folder.exists():
         return []
     files = sorted([f for f in folder.iterdir() if f.suffix.lower() in EXTS],
@@ -46,7 +76,7 @@ class Handler(BaseHTTPRequestHandler):
         p = self.path.split('?')[0]
 
         if p in ('/', '/preview.html'):
-            self._file(BASE / 'preview.html', 'text/html')
+            self._file(_resource_path('preview.html') or BASE / 'preview.html', 'text/html')
 
         elif p == '/config.json':
             cfg = BASE / 'config.json'
@@ -64,12 +94,12 @@ class Handler(BaseHTTPRequestHandler):
 
         elif p.startswith('/photo/'):
             name = unquote(p[len('/photo/'):])
-            self._file(BASE / 'fotos' / name, 'image/jpeg')
+            self._file(PHOTOS_DIR / name, 'image/jpeg')
 
         elif p == '/sample-photo':
             photos = _list_photos()
             if photos:
-                self._file(BASE / 'fotos' / photos[0]['filename'], 'image/jpeg')
+                self._file(PHOTOS_DIR / photos[0]['filename'], 'image/jpeg')
             else:
                 self.send_error(404)
 
@@ -135,6 +165,7 @@ class Handler(BaseHTTPRequestHandler):
             ext  = '.png' if 'png' in ct else '.jpg'
             dest = BASE / 'assets' / (stem + ext)
             try:
+                dest.parent.mkdir(exist_ok=True)
                 dest.write_bytes(body)
                 self._bytes('application/json', b'"ok"')
             except Exception as e:
@@ -146,12 +177,10 @@ class Handler(BaseHTTPRequestHandler):
     # ── helpers ──────────────────────────────────────────────────────────────
 
     def _logo(self, stem: str):
-        for variant in [stem, stem + '_3d', stem + '_flat']:
-            for ext in list(EXTS):
-                f = BASE / 'assets' / (variant + ext)
-                if f.exists():
-                    self._file(f, MIME.get(ext, 'image/png'))
-                    return
+        logo = _find_logo(stem)
+        if logo:
+            self._file(Path(logo), MIME.get(Path(logo).suffix.lower(), 'image/png'))
+            return
         self.send_error(404)
 
     def _file(self, path: Path, ct: str):
@@ -177,24 +206,32 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def _find_logo(stem: str) -> str:
+    override = LOGO_RIOSUL_PATH if stem == 'logo_riosul' else LOGO_GRUPO_RC_PATH
+    if override and Path(override).exists():
+        return override
     for variant in [stem, stem + '_3d', stem + '_flat']:
         for ext in EXTS:
-            f = BASE / 'assets' / (variant + ext)
-            if f.exists():
-                return str(f)
+            for base in (BASE, _resource_base()):
+                f = base / 'assets' / (variant + ext)
+                if f.exists():
+                    return str(f)
     return ''
 
 
 def _find_template_front() -> Path | None:
-    for f in sorted(BASE.glob('www.supermercadosriosul.com.br*.png')):
-        try:
-            from PIL import Image
-            with Image.open(f) as img:
-                probe = img.convert('RGB')
-                if probe.size[0] >= 500 and probe.getpixel((0, 0)) != (255, 255, 255):
-                    return f
-        except Exception:
-            pass
+    fixed = _resource_path('assets', 'template_front.png')
+    if fixed:
+        return fixed
+    for base in (BASE, _resource_base()):
+        for f in sorted(base.glob('www.supermercadosriosul.com.br*.png')):
+            try:
+                from PIL import Image
+                with Image.open(f) as img:
+                    probe = img.convert('RGB')
+                    if probe.size[0] >= 500 and probe.getpixel((0, 0)) != (255, 255, 255):
+                        return f
+            except Exception:
+                pass
     return None
 
 
@@ -222,7 +259,7 @@ def _generate_badge(data: dict, save: bool = True):
     logo_rs = data.get('logoRiosul') or _find_logo('logo_riosul')
     logo_rc = data.get('logoGrupoRc') or _find_logo('logo_grupo_rc')
 
-    photo_path = BASE / 'fotos' / filename
+    photo_path = PHOTOS_DIR / filename
     front = gc.draw_front(str(photo_path), nome, cargo, logo_rs, logo_rc, ox, oy, scale)
 
     if not save:
@@ -233,9 +270,9 @@ def _generate_badge(data: dict, save: bool = True):
     back  = gc.draw_back(logo_rs, logo_rc)
     sheet = gc.create_sheet(front, back)
 
-    (BASE / 'crachas').mkdir(exist_ok=True)
+    OUTPUT_DIR.mkdir(exist_ok=True)
     out_name = f"{nome}_{cargo.replace(' ', '_')}.png"
-    out_path = BASE / 'crachas' / out_name
+    out_path = OUTPUT_DIR / out_name
     sheet.save(str(out_path), dpi=(200, 200))
     return {'saved': out_name, 'path': str(out_path)}
 
@@ -245,8 +282,14 @@ def _generate_badge(data: dict, save: bool = True):
 _server: HTTPServer | None = None
 
 
-def start(open_browser: bool = True) -> None:
-    global _server
+def start(open_browser: bool = True, photos_dir: str = '', output_dir: str = '',
+          logo_riosul: str = '', logo_grupo_rc: str = '') -> None:
+    global _server, PHOTOS_DIR, OUTPUT_DIR, LOGO_RIOSUL_PATH, LOGO_GRUPO_RC_PATH
+    PHOTOS_DIR = Path(photos_dir) if photos_dir else BASE / 'fotos'
+    OUTPUT_DIR = Path(output_dir) if output_dir else BASE / 'crachas'
+    LOGO_RIOSUL_PATH = logo_riosul
+    LOGO_GRUPO_RC_PATH = logo_grupo_rc
+    _ensure_runtime_dirs()
     if _server:
         if open_browser:
             webbrowser.open(f'http://127.0.0.1:{PORT}')

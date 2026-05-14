@@ -1,0 +1,29 @@
+# Python/cache
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+
+# Build e artefatos empacotados
+build/
+dist/
+*.spec
+*.exe
+
+# Dados locais gerados em runtime
+config.json
+positions.json
+fotos/
+crachas/
+
+# Imagens duplicadas/referencias locais
+logogrupo.png
+www.supermercadosriosul.com.br*.png
+assets/WhatsApp_Image_*.png
+
+# Sistema/editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
