@@ -1,0 +1,896 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Preview · Crachás Rio Sul</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#0d0d1a;--panel:#13132a;--border:#22224a;
+  --accent:#ffd500;--text:#dde0f0;--muted:#6060a0;
+  --inp:#0a0a18;--green:#5dbb6a;--red:#e05555;
+}
+body{display:flex;height:100vh;background:var(--bg);color:var(--text);
+     font-family:'Segoe UI',system-ui,sans-serif;font-size:14px;overflow:hidden}
+
+/* ── PAINEL ── */
+#panel{width:320px;display:flex;flex-direction:column;border-right:1px solid var(--border);background:var(--panel);overflow:hidden}
+#ps{flex:1;overflow-y:auto;padding:18px 16px 8px;display:flex;flex-direction:column;gap:16px}
+#ps::-webkit-scrollbar{width:4px}
+#ps::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px}
+
+.hdr{text-align:center}
+.hdr h1{font-size:15px;color:var(--accent);font-weight:800;letter-spacing:.4px}
+.hdr p{font-size:11px;color:var(--muted);margin-top:2px}
+
+.sec{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1.8px;
+     color:var(--muted);margin-bottom:8px;padding-bottom:5px;border-bottom:1px solid var(--border)}
+
+/* navigator */
+.nav{display:flex;align-items:center;gap:6px;background:var(--inp);border:1px solid var(--border);
+     border-radius:9px;padding:6px 8px}
+.nav button{background:var(--border);border:none;color:var(--text);width:28px;height:28px;
+            border-radius:6px;cursor:pointer;font-size:16px;font-weight:700;flex-shrink:0;
+            display:flex;align-items:center;justify-content:center;transition:background .15s}
+.nav button:hover{background:#3a3a6a}
+.nav button:disabled{opacity:.3;cursor:default}
+.nav-mid{flex:1;text-align:center;overflow:hidden}
+.nav-nome{font-size:13px;font-weight:700;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nav-count{font-size:10px;color:var(--muted);margin-top:1px}
+
+/* campos */
+.field{display:flex;flex-direction:column;gap:4px}
+.field label{font-size:11px;color:var(--muted);font-weight:600;letter-spacing:.3px;text-transform:uppercase}
+.field input{background:var(--inp);border:1px solid var(--border);border-radius:7px;
+             color:var(--text);padding:7px 10px;font-size:13px;width:100%;outline:none;transition:border .15s}
+.field input:focus{border-color:var(--accent)}
+
+/* slider row */
+.sl-row{display:flex;align-items:center;gap:8px}
+.sl-row label{font-size:11px;color:var(--muted);min-width:44px;text-transform:uppercase;letter-spacing:.3px}
+.sl-row input[type=range]{flex:1;accent-color:var(--accent);cursor:pointer;height:4px}
+.sl-val{font-size:12px;font-weight:700;color:var(--accent);font-family:monospace;min-width:38px;text-align:right}
+
+/* size display */
+.sz-row{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);
+        background:var(--inp);border-radius:6px;padding:6px 10px;margin-top:2px}
+
+/* color rows */
+.cr{display:flex;align-items:center;justify-content:space-between;
+    padding:6px 9px;background:var(--inp);border-radius:7px;margin-bottom:4px;
+    border:1px solid var(--border);transition:border .12s}
+.cr:hover{border-color:var(--accent)}
+.cr span{font-size:12px}
+.cr-r{display:flex;align-items:center;gap:6px}
+.hex{font-size:10px;color:var(--muted);font-family:monospace;min-width:50px;text-align:right}
+input[type=color]{width:32px;height:24px;border:none;border-radius:5px;cursor:pointer;padding:2px;background:transparent}
+
+/* hint */
+.hint{font-size:11px;color:var(--muted);text-align:center;padding:5px 0}
+
+/* footer */
+#pf{padding:12px 16px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:7px}
+.btn{width:100%;padding:10px;border-radius:9px;border:none;font-size:13px;font-weight:700;
+     cursor:pointer;transition:opacity .15s}
+.btn:hover:not(:disabled){opacity:.85}
+.btn:disabled{opacity:.45;cursor:default}
+.btn-y{background:var(--accent);color:#10102a}
+.btn-b{background:#0f3460;color:var(--text)}
+.btn-g{background:var(--border);color:var(--text)}
+.btn-row{display:flex;gap:7px}
+.btn-row .btn{flex:1;padding:9px}
+#st{font-size:11px;text-align:center;min-height:14px;color:var(--muted)}
+
+/* ── PREVIEW ── */
+#pv{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:10px;padding:20px 24px;overflow:visible}
+#pv h2{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:2.5px;flex-shrink:0}
+#bc{border-radius:0;box-shadow:0 16px 50px rgba(0,0,0,.75);display:block;cursor:default;flex-shrink:0}
+#bc.over-photo{cursor:grab}
+#bc.dragging{cursor:grabbing}
+.ib{font-size:11px;color:var(--muted);text-align:center;line-height:1.8}
+.dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--accent);
+     margin-right:5px;animation:p 1.8s infinite}
+@keyframes p{0%,100%{opacity:1}50%{opacity:.25}}
+</style>
+</head>
+<body>
+
+<div id="panel">
+<div id="ps">
+
+  <div class="hdr">
+    <h1>PREVIEW DE CRACHÁ</h1>
+    <p>Rio Sul Supermercados</p>
+  </div>
+
+  <!-- FOTO -->
+  <div>
+    <div class="sec">Foto do Funcionário</div>
+    <div class="nav">
+      <button id="btn-prev" onclick="prevPhoto()">‹</button>
+      <div class="nav-mid">
+        <div class="nav-nome" id="nav-nome">—</div>
+        <div class="nav-count" id="nav-count">0 / 0</div>
+      </div>
+      <button id="btn-next" onclick="nextPhoto()">›</button>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">
+      <div class="field"><label>Nome</label>
+        <input type="text" id="ex-nome" value="" oninput="onDataChange()"></div>
+      <div class="field"><label>Cargo</label>
+        <input type="text" id="ex-cargo" value="" oninput="onDataChange()"></div>
+    </div>
+
+    <div style="margin-top:10px;display:flex;flex-direction:column;gap:6px">
+      <div class="sl-row">
+        <label>Zoom</label>
+        <input type="range" id="sl-zoom" min="50" max="300" value="100" step="5" oninput="onZoomSlider()">
+        <span class="sl-val" id="zoom-val">1.0×</span>
+      </div>
+    </div>
+
+    <div class="hint">🖱 Arraste a foto para reposicionar · Scroll para zoom</div>
+
+    <div class="btn-row" style="margin-top:6px">
+      <button class="btn btn-g" onclick="centerPhoto()">⊕ Centralizar</button>
+      <button class="btn btn-b" id="btn-save-one" onclick="saveBadge()">💾 Salvar Crachá</button>
+    </div>
+    <button class="btn" id="btn-render" onclick="renderPreview()"
+      style="margin-top:6px;background:#1a0060;color:#e0d0ff;border:1px solid #4400cc">
+      🔍 Ver Preview Real (Python)
+    </button>
+    <div id="st-badge" style="font-size:11px;text-align:center;min-height:14px;color:var(--muted);margin-top:4px"></div>
+  </div>
+
+  <!-- TAMANHO -->
+  <div>
+    <div class="sec">Tamanho (proporção travada)</div>
+    <div class="sl-row">
+      <label>Larg.</label>
+      <input type="range" id="sl-w" min="60" max="130" value="90" step="1" oninput="updateSize()">
+      <span class="sl-val" id="val-w">90mm</span>
+    </div>
+    <div class="sz-row">
+      <span id="sz-h">— mm altura</span>
+      <span id="sz-px">— × — px @200DPI</span>
+    </div>
+  </div>
+
+  <!-- LOGOS -->
+  <div>
+    <div class="sec">Logos</div>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <div class="field">
+        <label>Logo Rio Sul</label>
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;
+               background:var(--inp);border:1px solid var(--border);border-radius:7px;
+               padding:7px 10px;font-size:12px;color:var(--muted);transition:border .15s"
+               id="lbl-rs" onmouseover="this.style.borderColor='var(--accent)'" onmouseout="this.style.borderColor='var(--border)'">
+          <span id="rs-lbl-txt">📂 Escolher arquivo…</span>
+          <input type="file" accept="image/*" style="display:none" onchange="uploadLogo('riosul',this)">
+        </label>
+      </div>
+      <div class="field">
+        <label>Logo Grupo RC</label>
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;
+               background:var(--inp);border:1px solid var(--border);border-radius:7px;
+               padding:7px 10px;font-size:12px;color:var(--muted);transition:border .15s"
+               id="lbl-rc" onmouseover="this.style.borderColor='var(--accent)'" onmouseout="this.style.borderColor='var(--border)'">
+          <span id="rc-lbl-txt">📂 Escolher arquivo…</span>
+          <input type="file" accept="image/*" style="display:none" onchange="uploadLogo('grupo-rc',this)">
+        </label>
+      </div>
+    </div>
+    <div id="st-logo" style="font-size:11px;text-align:center;min-height:14px;color:var(--muted);margin-top:6px"></div>
+  </div>
+
+  <!-- CORES -->
+  <div>
+    <div class="sec">Cores</div>
+    <div id="color-rows"></div>
+  </div>
+
+</div><!-- /ps -->
+
+<div id="pf">
+  <div class="btn-row">
+    <button class="btn btn-y" onclick="saveConfig()">💾 Salvar Config</button>
+    <button class="btn btn-g"  onclick="resetColors()">↺ Padrão</button>
+  </div>
+  <div id="st"></div>
+</div>
+</div>
+
+<!-- Modal preview real -->
+<div id="modal" onclick="closeModal()" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);
+     z-index:999;align-items:center;justify-content:center;flex-direction:column;gap:14px">
+  <div style="font-size:11px;color:#a0a0c0;letter-spacing:2px;text-transform:uppercase">Preview gerado pelo Python (idêntico ao arquivo final)</div>
+  <img id="modal-img" style="max-width:90vw;max-height:85vh;border-radius:0;
+       box-shadow:0 20px 60px rgba(0,0,0,.9)" src="" alt="preview">
+  <div style="font-size:12px;color:#6060a0">Clique em qualquer lugar para fechar</div>
+</div>
+
+<!-- PREVIEW -->
+<div id="pv">
+  <h2>Prévia em Tempo Real</h2>
+  <canvas id="bc"></canvas>
+  <div class="ib"><span class="dot"></span><span id="ib-txt">—</span></div>
+</div>
+
+<script>
+// ── Constantes
+const RATIO = 638 / 1004;
+
+const COLOR_DEFS = [
+  {key:'bg',          label:'Fundo',          def:'#000000'},
+  {key:'blobPrimary', label:'Blob azul',       def:'#1800AD'},
+  {key:'blobAccent',  label:'Blob amarelo',    def:'#FADF3C'},
+  {key:'photoBorder', label:'Borda foto',      def:'#1800AD'},
+  {key:'nameColor',   label:'Cor nome',        def:'#FFFFFF'},
+  {key:'pillColor',   label:'Pill cargo',      def:'#FADF3C'},
+  {key:'cargoColor',  label:'Texto cargo',     def:'#141414'},
+  {key:'siteColor',   label:'Texto site',      def:'#FFE315'},
+];
+
+// ── Estado
+let colors = {};
+COLOR_DEFS.forEach(d => colors[d.key] = d.def);
+
+let photos    = [];   // [{filename,nome,cargo}]
+let curIdx    = 0;
+let positions = {};   // {filename: {oxf,oyf,scale}}
+let curPhoto  = null; // Image
+let logoRC    = null, logoRS = null;
+let layerTemplate = null;
+
+// drag
+let dragging = false, dragX = 0, dragY = 0;
+// cache do raio da foto no canvas
+let _canvasPhotoR = 0, _canvasCX = 0, _canvasCY = 0;
+
+// ── Utilitários
+function getCurFilename() { return photos[curIdx]?.filename || ''; }
+function getCurPos() {
+  const f = getCurFilename();
+  return positions[f] || {oxf:0, oyf:0, scale:1.0};
+}
+function setCurPos(obj) {
+  const f = getCurFilename();
+  if (!f) return;
+  positions[f] = {...getCurPos(), ...obj};
+}
+
+// ── Carregar fotos da pasta
+async function loadPhotos() {
+  try {
+    const r = await fetch('/photos');
+    photos = await r.json();
+  } catch { photos = []; }
+
+  if (photos.length === 0) {
+    document.getElementById('nav-nome').textContent  = 'Nenhuma foto';
+    document.getElementById('nav-count').textContent = '0 / 0';
+    return;
+  }
+  curIdx = 0;
+  loadPositions().then(() => goToPhoto(0));
+}
+
+async function loadPositions() {
+  try {
+    const r = await fetch('/positions.json');
+    positions = await r.json();
+  } catch { positions = {}; }
+}
+
+async function savePositions() {
+  try {
+    await fetch('/positions.json', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(positions),
+    });
+  } catch {}
+}
+
+function goToPhoto(idx) {
+  curIdx = Math.max(0, Math.min(photos.length - 1, idx));
+  const p = photos[curIdx];
+  if (!p) return;
+
+  // preenche campos com dados salvos ou do filename
+  const saved = positions[p.filename] || {};
+  const cargo = String(saved.cargo ?? p.cargo).replaceAll('_', ' ');
+  document.getElementById('ex-nome').value  = saved.nome  ?? p.nome;
+  document.getElementById('ex-cargo').value = cargo;
+
+  // zoom slider
+  const pos = getCurPos();
+  const slZoom = document.getElementById('sl-zoom');
+  slZoom.value = Math.round(pos.scale * 100);
+  document.getElementById('zoom-val').textContent = pos.scale.toFixed(1) + '×';
+
+  // navegação UI
+  document.getElementById('nav-nome').textContent  = (saved.nome ?? p.nome) || p.filename;
+  document.getElementById('nav-count').textContent = `${curIdx+1} / ${photos.length}`;
+  document.getElementById('btn-prev').disabled = curIdx === 0;
+  document.getElementById('btn-next').disabled = curIdx === photos.length - 1;
+
+  // carrega imagem
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.onload = () => { curPhoto = img; redraw(); };
+  img.src = '/photo/' + encodeURIComponent(p.filename);
+}
+
+function prevPhoto() { if (curIdx > 0) { persist(); goToPhoto(curIdx - 1); } }
+function nextPhoto() { if (curIdx < photos.length - 1) { persist(); goToPhoto(curIdx + 1); } }
+
+function persist() {
+  // salva nome/cargo editados no positions
+  const f = getCurFilename(); if (!f) return;
+  if (!positions[f]) positions[f] = {oxf:0, oyf:0, scale:1.0};
+  positions[f].nome  = document.getElementById('ex-nome').value;
+  positions[f].cargo = document.getElementById('ex-cargo').value;
+  savePositions();
+}
+
+function onDataChange() {
+  const f = getCurFilename(); if (!f) return;
+  if (!positions[f]) positions[f] = {oxf:0, oyf:0, scale:1.0};
+  positions[f].nome  = document.getElementById('ex-nome').value;
+  positions[f].cargo = document.getElementById('ex-cargo').value;
+  document.getElementById('nav-nome').textContent =
+    document.getElementById('ex-nome').value || getCurFilename();
+  redraw();
+}
+
+function onZoomSlider() {
+  const v = parseInt(document.getElementById('sl-zoom').value) / 100;
+  document.getElementById('zoom-val').textContent = v.toFixed(1) + '×';
+  setCurPos({scale: v});
+  redraw();
+  savePositions();
+}
+
+function centerPhoto() {
+  setCurPos({oxf:0, oyf:0});
+  redraw();
+  savePositions();
+}
+
+// ── Logos
+function tryLoad(url, cb) {
+  const img = new Image(); img.crossOrigin='anonymous';
+  img.onload = () => cb(img); img.onerror = () => {}; img.src = url;
+}
+tryLoad('/logo-grupo-rc', img => { logoRC = img; redraw(); });
+tryLoad('/logo-riosul',   img => { logoRS = img; redraw(); });
+tryLoad('/template-front', img => { layerTemplate = img; redraw(); });
+
+async function uploadLogo(name, input) {
+  const file = input.files[0]; if (!file) return;
+  const st = document.getElementById('st-logo');
+  const lblId = name === 'riosul' ? 'rs-lbl-txt' : 'rc-lbl-txt';
+  st.textContent = '⏳ Enviando…'; st.style.color = 'var(--muted)';
+  try {
+    const r = await fetch('/upload-logo/' + name, {
+      method: 'POST',
+      headers: {'Content-Type': file.type || 'image/png'},
+      body: file,
+    });
+    if (!r.ok) throw new Error(await r.text());
+    // recarrega logo no canvas, invalidando cache
+    const ts = '?t=' + Date.now();
+    const url = name === 'riosul' ? '/logo-riosul' + ts : '/logo-grupo-rc' + ts;
+    if (name === 'riosul') {
+      logoRS = null;
+      tryLoad(url, img => { logoRS = img; _logoCache.delete(logoRS); redraw(); });
+    } else {
+      logoRC = null;
+      tryLoad(url, img => { logoRC = img; _logoCache.delete(logoRC); redraw(); });
+    }
+    document.getElementById(lblId).textContent = '✅ ' + file.name;
+    st.textContent = '';
+  } catch(e) {
+    st.textContent = '❌ ' + e.message; st.style.color = 'var(--red)';
+  }
+  input.value = '';
+}
+
+// ── Cores
+function buildColors() {
+  const c = document.getElementById('color-rows'); c.innerHTML = '';
+  COLOR_DEFS.forEach(({key,label}) => {
+    c.insertAdjacentHTML('beforeend',`
+      <div class="cr">
+        <span>${label}</span>
+        <div class="cr-r">
+          <span class="hex" id="hx-${key}">${colors[key].toUpperCase()}</span>
+          <input type="color" value="${colors[key]}" oninput="setColor('${key}',this.value)">
+        </div>
+      </div>`);
+  });
+}
+function setColor(k,v){ colors[k]=v; const e=document.getElementById('hx-'+k); if(e) e.textContent=v.toUpperCase(); redraw(); }
+function resetColors(){ COLOR_DEFS.forEach(d=>colors[d.key]=d.def); buildColors(); redraw(); }
+
+// ── Slider de tamanho
+const slW = document.getElementById('sl-w');
+slW.addEventListener('input', updateSize);
+function getWmm(){ return parseInt(slW.value); }
+function updateSize(){
+  const w=getWmm(), h=Math.round(w/RATIO);
+  document.getElementById('val-w').textContent=w+'mm';
+  document.getElementById('sz-h').textContent=h+' mm altura';
+  document.getElementById('sz-px').textContent=
+    `${Math.round(w/25.4*200)} × ${Math.round(h/25.4*200)} px @200DPI`;
+  document.getElementById('ib-txt').textContent=
+    `${w} × ${h} mm impresso  ·  ${Math.round(w/25.4*200)} × ${Math.round(h/25.4*200)} px`;
+  redraw();
+}
+
+// ── Canvas drag & scroll
+const canvas = document.getElementById('bc');
+const ctx    = canvas.getContext('2d');
+
+function hexToRgb(hex) {
+  const h = hex.replace('#','');
+  return [parseInt(h.slice(0,2),16), parseInt(h.slice(2,4),16), parseInt(h.slice(4,6),16)];
+}
+
+function nearRgb(data, i, rgb, tolerance) {
+  return Math.abs(data[i]-rgb[0]) <= tolerance &&
+         Math.abs(data[i+1]-rgb[1]) <= tolerance &&
+         Math.abs(data[i+2]-rgb[2]) <= tolerance;
+}
+
+function inPhotoCircle(mx, my) {
+  const dx = mx - _canvasCX, dy = my - _canvasCY;
+  return dx*dx + dy*dy <= _canvasPhotoR * _canvasPhotoR;
+}
+
+canvas.addEventListener('mousemove', e => {
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+  if (dragging) {
+    const pr2 = _canvasPhotoR * 2;
+    const dxFrac = (e.clientX - dragX) / pr2;
+    const dyFrac = (e.clientY - dragY) / pr2;
+    const pos = getCurPos();
+    setCurPos({oxf: pos.oxf + dxFrac, oyf: pos.oyf + dyFrac});
+    dragX = e.clientX; dragY = e.clientY;
+    redraw();
+  } else {
+    canvas.className = inPhotoCircle(mx, my) ? 'over-photo' : '';
+  }
+});
+
+canvas.addEventListener('mousedown', e => {
+  const rect = canvas.getBoundingClientRect();
+  if (inPhotoCircle(e.clientX - rect.left, e.clientY - rect.top)) {
+    dragging = true; dragX = e.clientX; dragY = e.clientY;
+    canvas.className = 'dragging';
+    e.preventDefault();
+  }
+});
+
+window.addEventListener('mouseup', () => {
+  if (dragging) { dragging = false; canvas.className = ''; savePositions(); }
+});
+
+canvas.addEventListener('wheel', e => {
+  const rect = canvas.getBoundingClientRect();
+  if (inPhotoCircle(e.clientX - rect.left, e.clientY - rect.top)) {
+    e.preventDefault();
+    const pos = getCurPos();
+    const ns  = Math.max(0.3, Math.min(4, pos.scale * (e.deltaY < 0 ? 1.08 : 0.93)));
+    setCurPos({scale: ns});
+    document.getElementById('sl-zoom').value = Math.round(ns * 100);
+    document.getElementById('zoom-val').textContent = ns.toFixed(1) + '×';
+    redraw();
+    savePositions();
+  }
+}, {passive: false});
+
+// ── Desenho
+function redraw() {
+  // desconta painel(320) + padding pv(48) + margem segurança
+  const avW = window.innerWidth  - 320 - 56;
+  // desconta h2(18) + ib(20) + gaps(20) + padding(40) + margem
+  const avH = window.innerHeight - 120;
+  const wMm = getWmm(), hMm = wMm / RATIO;
+  const scale = Math.min(avW / wMm, avH / hMm);
+  const W = Math.round(wMm * scale), H = Math.round(hMm * scale);
+  canvas.width = W; canvas.height = H;
+  canvas.style.width = W+'px'; canvas.style.height = H+'px';
+  _canvasCX = W*0.513; _canvasCY = H*0.374; _canvasPhotoR = W*0.310;
+  drawBadge(ctx, W, H);
+}
+
+function drawBadgeReference(ctx, W, H, nome, cargo, pos) {
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle = colors.bg; ctx.fillRect(0,0,W,H);
+
+  const hasTemplate = _drawTemplateLayers(ctx, W, H);
+  if (!hasTemplate) {
+  ctx.fillStyle = colors.blobAccent;
+  ctx.beginPath();
+  ctx.moveTo(W*.500, 0);
+  ctx.lineTo(W, 0);
+  ctx.lineTo(W, H*.133);
+  ctx.lineTo(W*.697, H*.125);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = colors.blobPrimary;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(W*.500, 0);
+  ctx.lineTo(W*.792, H*.184);
+  ctx.lineTo(0, H*.418);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = colors.bg;
+  ctx.beginPath();
+  ctx.ellipse(W*.828, H*.259, W*.249, H*.157, 0, 0, Math.PI*2);
+  ctx.fill();
+  }
+
+  const hX=W*.307, hY=H*.038, hW=W*.386, hH=H*.034, hi=Math.max(2,W*.006);
+  ctx.fillStyle=colors.bg;
+  ctx.beginPath(); ctx.roundRect(hX,hY,hW,hH,hH/2); ctx.fill();
+  ctx.fillStyle='#fff';
+  ctx.beginPath(); ctx.roundRect(hX+hi,hY+hi,hW-hi*2,hH-hi*2,(hH-hi*2)/2); ctx.fill();
+
+  const ringCx=W*.513, ringCy=H*.396, ringR=W*.360;
+  if (!hasTemplate) {
+  ctx.fillStyle = colors.photoBorder;
+  ctx.beginPath(); ctx.arc(ringCx,ringCy,ringR,0,Math.PI*2); ctx.fill();
+  }
+
+  const cx=W*.513, cy=H*.374, pr=W*.310, bw=W*.014;
+  ctx.fillStyle = colors.bg;
+  ctx.beginPath(); ctx.arc(cx,cy,pr+bw,0,Math.PI*2); ctx.fill();
+
+  ctx.save();
+  ctx.beginPath(); ctx.arc(cx,cy,pr,0,Math.PI*2); ctx.clip();
+
+  const scaledR = pr * pos.scale;
+  const ox = pos.oxf * pr * 2;
+  const oy = pos.oyf * pr * 2;
+
+  if (curPhoto && curPhoto.complete && curPhoto.naturalWidth) {
+    const side = Math.min(curPhoto.naturalWidth, curPhoto.naturalHeight);
+    const sx = (curPhoto.naturalWidth - side)/2, sy = (curPhoto.naturalHeight-side)/2;
+    ctx.drawImage(curPhoto, sx, sy, side, side,
+                  cx - scaledR + ox, cy - scaledR + oy, scaledR*2, scaledR*2);
+  } else {
+    const g = ctx.createRadialGradient(cx,cy-pr*.15,pr*.05,cx,cy+pr*.2,pr);
+    g.addColorStop(0,'#909098'); g.addColorStop(1,'#404048');
+    ctx.fillStyle=g; ctx.fillRect(cx-pr,cy-pr,pr*2,pr*2);
+  }
+  ctx.restore();
+
+  const nSz = Math.max(10,Math.round(W*.075));
+  ctx.fillStyle=colors.nameColor; ctx.font=`bold ${nSz}px Arial,sans-serif`;
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText(nome.toUpperCase(), W/2, H*.660);
+
+  const cSz=Math.max(8,Math.round(W*.042));
+  ctx.font=`bold ${cSz}px Arial,sans-serif`;
+  const cTxt=cargo.toUpperCase(), tw=ctx.measureText(cTxt).width;
+  const pW=Math.min(Math.max(tw+W*.140, W*.459), W*.840), pH=H*.050, pX=W/2-pW/2, pY=H*.702;
+  ctx.fillStyle=colors.pillColor;
+  ctx.beginPath(); ctx.roundRect(pX,pY,pW,pH,pH/2); ctx.fill();
+  ctx.fillStyle=colors.cargoColor; ctx.textBaseline='middle';
+  ctx.fillText(cTxt, W/2, pY+pH/2);
+
+  if (logoRC) {
+    _drawLogo(ctx, logoRC, W*.130, W*.130, W*.176, H*.862, false);
+  }
+  if (logoRS) {
+    _drawLogo(ctx, logoRS, W*.455, H*.095, W/2, H*.872, false);
+  }
+
+  const sSz=Math.max(7,Math.round(W*.041));
+  ctx.fillStyle=colors.siteColor; ctx.font=`bold ${sSz}px Arial,sans-serif`;
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText('www.supermercadosriosul.com.br', W/2, H*.940);
+}
+
+function drawBadge(ctx, W, H) {
+  const nome  = document.getElementById('ex-nome').value  || 'NOME';
+  const cargo = document.getElementById('ex-cargo').value || 'CARGO';
+  const pos   = getCurPos();
+  return drawBadgeReference(ctx, W, H, nome, cargo, pos);
+  ctx.clearRect(0,0,W,H);
+
+  // clip + fundo + blobs
+  ctx.save();
+  ctx.beginPath(); ctx.roundRect(0,0,W,H,R); ctx.clip();
+  ctx.fillStyle = colors.bg; ctx.fillRect(0,0,W,H);
+
+  // blob azul — valores espelhados exatamente do Python:
+  // badge coords: (-210,-210) a (460,590) → centro=(125,190), rx=335, ry=400
+  // frações: cx=125/640=.195  cy=190/910=.209  rx=335/640=.523  ry=400/910=.440
+  ctx.fillStyle = colors.blobPrimary;
+  ctx.beginPath();
+  ctx.ellipse(W*.195, H*.209, W*.523, H*.440, 0, 0, Math.PI*2); ctx.fill();
+
+  // blob amarelo — badge coords: (540,-200) a (860,130) → centro=(700,-35)
+  // frações: cx=1.094  cy=-0.038  rx=.250  ry=.181
+  ctx.fillStyle = colors.blobAccent;
+  ctx.beginPath();
+  ctx.ellipse(W*1.094, H*-.038, W*.250, H*.181, 0, 0, Math.PI*2); ctx.fill();
+  ctx.restore();
+
+  // furo do cordão
+  const hW=W*.169, hH=H*.026, hX=(W-hW)/2, hY=H*.011;
+  ctx.fillStyle='#fff';
+  ctx.beginPath(); ctx.roundRect(hX,hY,hW,hH,hH/2); ctx.fill();
+
+  // foto
+  const cx=W/2, cy=H*.324, pr=W*.291, bw=W*.023;
+  ctx.fillStyle = colors.photoBorder;
+  ctx.beginPath(); ctx.arc(cx,cy,pr+bw,0,Math.PI*2); ctx.fill();
+
+  ctx.save();
+  ctx.beginPath(); ctx.arc(cx,cy,pr,0,Math.PI*2); ctx.clip();
+
+  const scaledR = pr * pos.scale;
+  const ox = pos.oxf * pr * 2;
+  const oy = pos.oyf * pr * 2;
+
+  if (curPhoto && curPhoto.complete && curPhoto.naturalWidth) {
+    const side = Math.min(curPhoto.naturalWidth, curPhoto.naturalHeight);
+    const sx   = (curPhoto.naturalWidth - side)/2, sy=(curPhoto.naturalHeight-side)/2;
+    ctx.drawImage(curPhoto, sx, sy, side, side,
+                  cx - scaledR + ox, cy - scaledR + oy, scaledR*2, scaledR*2);
+  } else {
+    const g = ctx.createRadialGradient(cx,cy-pr*.15,pr*.05,cx,cy+pr*.2,pr);
+    g.addColorStop(0,'#909098'); g.addColorStop(1,'#404048');
+    ctx.fillStyle=g; ctx.fillRect(cx-pr,cy-pr,pr*2,pr*2);
+    ctx.fillStyle='#686870';
+    ctx.beginPath(); ctx.arc(cx,cy-pr*.25,pr*.28,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#585860';
+    ctx.beginPath(); ctx.ellipse(cx,cy+pr*.4,pr*.42,pr*.35,0,0,Math.PI*2); ctx.fill();
+  }
+  ctx.restore();
+
+  // nome
+  const nSz = Math.max(10,Math.round(W*.091));
+  ctx.fillStyle=colors.nameColor; ctx.font=`bold ${nSz}px Arial,sans-serif`;
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.fillText(nome.toUpperCase(), W/2, H*.591);
+
+  // pill cargo
+  const cSz=Math.max(8,Math.round(W*.047));
+  ctx.font=`bold ${cSz}px Arial,sans-serif`;
+  const cTxt=cargo.toUpperCase(), tw=ctx.measureText(cTxt).width;
+  const pW=tw+W*.118, pH=H*.055, pX=W/2-pW/2, pY=H*.635;
+  ctx.fillStyle=colors.pillColor;
+  ctx.beginPath(); ctx.roundRect(pX,pY,pW,pH,pH/2); ctx.fill();
+  ctx.fillStyle=colors.cargoColor; ctx.textBaseline='middle';
+  ctx.fillText(cTxt, W/2, pY+pH/2);
+
+  // logos — posições idênticas ao Python:
+  // RC: max=110×110, cx=int(W*.18)=115   RS: max=270×110, cx=int(W*.625)=400
+  const lCY=H*.855;
+  if (logoRC) {
+    _drawLogo(ctx, logoRC, W*.17, W*.17, W*.18, lCY, true);
+  } else {
+    const rcR=W*.086;
+    ctx.strokeStyle='rgba(255,255,255,.2)'; ctx.lineWidth=1.5;
+    ctx.fillStyle='rgba(255,255,255,.06)';
+    ctx.beginPath(); ctx.arc(W*.18,lCY,rcR,0,Math.PI*2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle='rgba(255,255,255,.3)'; ctx.font=`bold ${Math.round(W*.021)}px Arial`;
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText('GRUPO RC', W*.18, lCY);
+  }
+  if (logoRS) {
+    _drawLogo(ctx, logoRS, W*.422, H*.121, W*.625, lCY, false);
+  } else {
+    const rsW=W*.42, rsH=H*.115, rsX=W*.625-rsW/2, rsY=lCY-rsH/2;
+    ctx.fillStyle=colors.pillColor;
+    ctx.beginPath(); ctx.roundRect(rsX,rsY,rsW,rsH,6); ctx.fill();
+    ctx.fillStyle='#CC2200'; ctx.font=`bold ${Math.round(W*.052)}px Arial`;
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText('RIO SUL', W*.625, lCY-rsH*.12);
+    ctx.fillStyle='#1a3a80'; ctx.font=`${Math.round(W*.024)}px Arial`;
+    ctx.fillText('SUPERMERCADOS', W*.625, lCY+rsH*.28);
+  }
+
+  // site
+  const sSz=Math.max(7,Math.round(W*.034));
+  ctx.fillStyle=colors.siteColor; ctx.font=`${sSz}px Arial`;
+  ctx.textAlign='center'; ctx.textBaseline='bottom';
+  ctx.fillText('www.supermercadosriosul.com.br', W/2, H-H*.016);
+}
+
+// cache de logos com fundo branco removido
+const _logoCache = new WeakMap();
+function _processedImg(img, threshold=232) {
+  if (_logoCache.has(img)) return _logoCache.get(img);
+  const c = document.createElement('canvas');
+  c.width = img.naturalWidth; c.height = img.naturalHeight;
+  const tc = c.getContext('2d');
+  tc.drawImage(img, 0, 0);
+  try {
+    const d = tc.getImageData(0, 0, c.width, c.height);
+    for (let i = 0; i < d.data.length; i += 4) {
+      const r=d.data[i], g=d.data[i+1], b=d.data[i+2];
+      if (r>=threshold && g>=threshold && b>=threshold) d.data[i+3]=0;
+    }
+    tc.putImageData(d, 0, 0);
+  } catch(e) { /* CORS bloqueou, usa original */ return img; }
+  _logoCache.set(img, c);
+  return c;
+}
+
+function _drawTemplateLayers(ctx, W, H) {
+  if (!layerTemplate) return false;
+
+  const temp = document.createElement('canvas');
+  const TW = layerTemplate.naturalWidth || layerTemplate.width;
+  const TH = layerTemplate.naturalHeight || layerTemplate.height;
+  temp.width = TW; temp.height = TH;
+  const tctx = temp.getContext('2d', {willReadFrequently:true});
+  tctx.drawImage(layerTemplate, 0, 0, TW, TH);
+
+  const source = tctx.getImageData(0, 0, TW, TH);
+  const out = tctx.createImageData(TW, TH);
+  const data = source.data, dst = out.data;
+  const blue = hexToRgb(colors.blobPrimary);
+  const yellow = hexToRgb(colors.blobAccent);
+
+  for (let y=0; y<TH; y++) {
+    for (let x=0; x<TW; x++) {
+      const i = (y*TW + x) * 4;
+      let fill = null;
+      if (y < TH*.66 && nearRgb(data, i, [24,0,173], 4)) fill = blue;
+      else if (y < TH*.18 && nearRgb(data, i, [250,223,60], 6)) fill = yellow;
+      if (!fill) continue;
+      dst[i] = fill[0]; dst[i+1] = fill[1]; dst[i+2] = fill[2]; dst[i+3] = 255;
+    }
+  }
+
+  tctx.putImageData(out, 0, 0);
+  ctx.drawImage(temp, 0, 0, W, H);
+  return true;
+}
+
+// Desenha logo escalado para caber em maxW × maxH, centrado em (cx,cy)
+// circle=true: clipa em círculo de diâmetro min(maxW,maxH)
+function _drawLogo(ctx, img, maxW, maxH, cx, cy, circle) {
+  if (!img) return;
+  const src = _processedImg(img);
+  const iw = src.width  || src.naturalWidth  || 1;
+  const ih = src.height || src.naturalHeight || 1;
+  const scale = Math.min(maxW / iw, maxH / ih);
+  const w = iw * scale, h = ih * scale;
+  if (circle) {
+    ctx.save();
+    ctx.beginPath(); ctx.arc(cx, cy, Math.min(maxW,maxH)/2, 0, Math.PI*2); ctx.clip();
+    ctx.drawImage(src, cx-w/2, cy-h/2, w, h);
+    ctx.restore();
+  } else {
+    ctx.drawImage(src, cx-w/2, cy-h/2, w, h);
+  }
+}
+
+// ── Preview real (renderizado pelo Python)
+async function renderPreview() {
+  const f = getCurFilename(); if (!f) return;
+  const btn = document.getElementById('btn-render');
+  const st  = document.getElementById('st-badge');
+  btn.disabled = true; st.textContent = '⏳ Renderizando…'; st.style.color='var(--muted)';
+
+  const pos = getCurPos();
+  const cfg = {widthMm: getWmm()};
+  COLOR_DEFS.forEach(d => cfg[d.key] = colors[d.key]);
+
+  try {
+    const r = await fetch('/render-preview', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        filename: f,
+        nome:  document.getElementById('ex-nome').value,
+        cargo: document.getElementById('ex-cargo').value,
+        offsetXFrac: pos.oxf, offsetYFrac: pos.oyf, scale: pos.scale,
+        config: cfg,
+      }),
+    });
+    if (!r.ok) throw new Error(await r.text());
+    const blob = await r.blob();
+    const url  = URL.createObjectURL(blob);
+    const modal = document.getElementById('modal');
+    document.getElementById('modal-img').src = url;
+    modal.style.display = 'flex';
+    st.textContent = '';
+  } catch(e) {
+    st.textContent = '❌ ' + e.message; st.style.color='var(--red)';
+  }
+  btn.disabled = false;
+}
+
+function closeModal() {
+  const modal = document.getElementById('modal');
+  const img   = document.getElementById('modal-img');
+  modal.style.display = 'none';
+  URL.revokeObjectURL(img.src);
+  img.src = '';
+}
+
+// ── Salvar crachá individual
+async function saveBadge() {
+  const f = getCurFilename(); if (!f) return;
+  const btn = document.getElementById('btn-save-one');
+  const st  = document.getElementById('st-badge');
+  btn.disabled = true; st.textContent = '⏳ Gerando…'; st.style.color='var(--muted)';
+
+  const pos = getCurPos();
+  const nome  = document.getElementById('ex-nome').value;
+  const cargo = document.getElementById('ex-cargo').value;
+
+  const cfg = {widthMm: getWmm()};
+  COLOR_DEFS.forEach(d => cfg[d.key] = colors[d.key]);
+
+  try {
+    const r = await fetch('/save-badge', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({
+        filename: f, nome, cargo,
+        offsetXFrac: pos.oxf, offsetYFrac: pos.oyf, scale: pos.scale,
+        config: cfg,
+      }),
+    });
+    if (!r.ok) throw new Error(await r.text());
+    const res = await r.json();
+    st.textContent = `✅ Salvo: ${res.saved}`; st.style.color='var(--green)';
+    // salva posição/nome/cargo
+    persist();
+  } catch (e) {
+    st.textContent = '❌ Erro: ' + e.message; st.style.color='var(--red)';
+  }
+  btn.disabled = false;
+  setTimeout(() => st.textContent='', 4000);
+}
+
+// ── Salvar config global
+function getConfig(){ const c={widthMm:getWmm()}; COLOR_DEFS.forEach(d=>c[d.key]=colors[d.key]); return c; }
+async function saveConfig(){
+  const st=document.getElementById('st');
+  try{
+    const r=await fetch('/config.json',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(getConfig())});
+    if(!r.ok) throw 0;
+    st.textContent='✅ config.json salvo!'; st.style.color='var(--green)';
+  }catch{
+    const b=new Blob([JSON.stringify(getConfig(),null,2)],{type:'application/json'});
+    const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='config.json'; a.click();
+    st.textContent='📥 Baixado — coloque na pasta do projeto'; st.style.color='var(--accent)';
+  }
+  setTimeout(()=>st.textContent='',3500);
+}
+
+// ── Init
+async function init() {
+  // carrega config
+  try {
+    const r = await fetch('/config.json'); const cfg = await r.json();
+    if (cfg.widthMm) slW.value = cfg.widthMm;
+    COLOR_DEFS.forEach(d => { if (cfg[d.key]) colors[d.key] = cfg[d.key]; });
+  } catch {}
+  buildColors();
+  updateSize();
+  await loadPhotos();
+}
+
+window.addEventListener('resize', redraw);
+init();
+</script>
+</body>
+</html>

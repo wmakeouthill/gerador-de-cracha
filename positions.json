@@ -1,0 +1,30 @@
+{
+  "EDUARDO_AUX ADM.png": {
+    "oxf": 0,
+    "oyf": 0,
+    "scale": 1,
+    "nome": "EDUARDO",
+    "cargo": "AUX ADM"
+  },
+  "WESLEY_AUX_ADM.png": {
+    "oxf": 0,
+    "oyf": 0,
+    "scale": 1,
+    "nome": "WESLEY",
+    "cargo": "AUX ADM"
+  },
+  "LUFFY_AUX_PEAO.png": {
+    "oxf": 0,
+    "oyf": 0,
+    "scale": 1,
+    "nome": "LUFFY",
+    "cargo": "AUX PEAO"
+  },
+  "LUFFY_CHEFE.png": {
+    "oxf": 0,
+    "oyf": 0,
+    "scale": 1,
+    "nome": "LUFFY",
+    "cargo": "CHEFE"
+  }
+}
